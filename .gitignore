@@ -1,0 +1,4 @@
+/target
+/libcd-Spectrum.so
+*.o
+.DS_Store
