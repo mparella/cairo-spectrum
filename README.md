@@ -1,6 +1,8 @@
 # cairo-spectrum
 
-![cairo-spectrum dot-matrix audio visualizer in Cairo-Dock](docs/screenshot.png)
+![cairo-spectrum in top panel (Synthwave)](docs/screenshot.png)
+
+![cairo-spectrum scaled in bottom dock (Accent Blue)](docs/screenshot-dock.png)
 
 A native **Cairo-Dock** real-time dot-matrix audio spectrum visualizer plugin written in **Rust + inline x86-64 AVX2/FMA assembly** with a thin C plugin shim.
 
