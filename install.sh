@@ -29,7 +29,7 @@ gcc -shared -fPIC -O2 shim/applet.c -o libcd-Spectrum.so \
     -DMY_APPLET_PREVIEW_FILE='"icon.svg"' \
     -DMY_APPLET_CONF_FILE='"Spectrum.conf"' \
     -DMY_APPLET_USER_DATA_DIR='"Spectrum"' \
-    -DMY_APPLET_VERSION='"0.1.0"' \
+    -DMY_APPLET_VERSION='"0.2.2"' \
     -DMY_APPLET_GETTEXT_DOMAIN='"cairo-dock-plugins"' \
     -DMY_APPLET_DOCK_VERSION="\"${DOCK_VERSION}\"" \
     -DMY_APPLET_ICON_FILE='"icon.svg"' \

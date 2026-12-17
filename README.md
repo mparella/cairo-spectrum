@@ -4,6 +4,8 @@
 
 ![cairo-spectrum scaled in bottom dock (Accent Blue)](docs/screenshot-dock.png)
 
+![cairo-spectrum configuration dialog with live preview and custom 3-stop gradient](docs/screenshot-config.png)
+
 A native **Cairo-Dock** real-time dot-matrix audio spectrum visualizer plugin written in **Rust + inline x86-64 AVX2/FMA assembly** with a thin C plugin shim.
 
 > [!WARNING]
@@ -24,22 +26,28 @@ A native **Cairo-Dock** real-time dot-matrix audio spectrum visualizer plugin wr
 - **Zero-dependency Rust + AVX2/FMA DSP**: Real-time 512-point FFT with logarithmic frequency binning, Hann windowing, and asymmetric attack/decay smoothing.
 - **Direct PipeWire / PulseAudio capture**: Captures desktop audio from `@DEFAULT_MONITOR@` via `libpulse-simple` on a dedicated background thread.
 - **Native Cairo-Dock rendering**: Draws directly into the applet's Cairo surface at ~30 FPS with zero subprocesses or D-Bus polling overhead.
-- **Retro dot-matrix LED styles**:
-  - **Synthwave** (magenta → purple → cyan gradient)
-  - **Accent Blue** (`#0090E1` → cyan)
-  - **Monochrome** (white / gray)
-- **Hover-only media controls**: Hovering smoothly dims the full-width spectrum and fades in a centered frosted capsule with rounded Previous (`⏮`), Play/Pause (`▶`/`⏸` with live playback state), and Next (`⏭`) buttons accented in the active theme color via `playerctl`.
+- **Retro dot-matrix LED styles (8 built-in presets + Custom)**:
+  - **Synthwave** (magenta → purple → cyan)
+  - **Accent Blue** (`#0073d9` → sky → electric cyan)
+  - **Monochrome** (silver → white)
+  - **Classic VU** (emerald → amber → crimson peaks)
+  - **Sunset Ember** (deep orange → gold → coral pink)
+  - **Aurora Mint** (deep teal → neon mint → icy aqua)
+  - **Cyber Violet** (indigo → electric violet → hot pink)
+  - **Catppuccin Pastel** (lavender → sky → rosewater)
+  - **Custom** (3-stop **Bottom → Middle → Top** gradient via native GTK color pickers, with the top color automatically used as the button hover accent)
+- **Live Configuration preview**: Built-in GTK3 + Cairo preview inside **Spectrum → Configure** showing an aspect-ratio-matched live spectrum, interactive hover controls, continuous transition gradient strip, and 5-stop hex readout.
+- **Hover-only media controls**: Hovering smoothly dims the full-width spectrum and fades in a centered frosted capsule with rounded Previous (`⏮`), Play/Pause (`▶`/`⏸` with live playback state), and Next (`⏭`) buttons accented in the active theme's top color via `playerctl`.
 - **Live track tooltip**: Hovering over the applet displays the currently playing track (`Artist — Title`, or `⏸ Artist — Title` when paused) via event-driven `playerctl --follow`.
 
 ## Controls
 
 | Action | Behavior |
 | --- | --- |
-| **Left-click left (`⏮`)** | Previous track (`playerctl previous`) |
-| **Left-click center** | Play / Pause (`playerctl play-pause`) |
-| **Left-click right (`⏭`)** | Next track (`playerctl next`) |
-| **Middle-click** | Cycle color theme (Synthwave → Accent Blue → Monochrome) |
 | **Hover** | Fade in the overlaid media controls and show current track metadata in the dock popup label |
+| **Left-click `⏮` / `▶`/`⏸` / `⏭` (inside pill)** | Previous track / Play-Pause / Next track (`playerctl`) |
+| **Left-click spectrum (outside pill)** | Cycle color style and persist choice to config |
+| **Middle-click** | Cycle color style (fallback when hover controls are disabled) |
 
 ## Dependencies
 
@@ -70,10 +78,11 @@ Then enable **Spectrum** in Cairo-Dock (**Right-click dock → Cairo-Dock → Co
 
 Right-click the applet → **Spectrum → Configure**:
 
-- **Color style**: Synthwave / Accent Blue / Monochrome
+- **Color style**: Choose from 8 built-in presets or **Custom** (reveals **Bottom**, **Middle**, and **Top / hover** color pickers)
+- **Live Preview**: Aspect-matched animated spectrum + 5-stop transition gradient & hex swatches (hover to preview controls, click outside controls to cycle styles; adjust dimensions in the **Icon** tab)
 - **Show media controls on hover**: Toggle the hover transport overlay (`⏮` / `▶`/`⏸` / `⏭`)
-- **Number of bars**: Number of LED frequency columns (default `28`)
-- **Sensitivity**: Gain multiplier for bar height (default `1.0`)
+- **Number of spectrum bars**: Number of LED frequency columns (`8`–`48`, default `28`)
+- **Audio sensitivity**: Gain multiplier for bar height (`0.2`–`3.0`, default `1.0`)
 
 ## License
 

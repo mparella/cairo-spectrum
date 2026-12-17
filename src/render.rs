@@ -31,56 +31,48 @@ unsafe extern "C" {
 const CAIRO_OPERATOR_CLEAR: i32 = 0;
 const CAIRO_OPERATOR_OVER: i32 = 2;
 
-/// Compute RGB color for a normalized vertical dot position `t` (0.0 = bottom, 1.0 = top).
-fn dot_color(style: i32, t: f64) -> (f64, f64, f64) {
-    match style {
-        // 1: Accent Blue (#0090e1 -> electric cyan #4de8ff)
-        1 => {
-            let r = 0.00 + 0.30 * t;
-            let g = 0.45 + 0.48 * t;
-            let b = 0.85 + 0.15 * t;
-            (r, g, b)
-        }
-        // 2: Monochrome (crisp silver/white matching tray icons)
-        2 => {
-            let v = 0.78 + 0.22 * t;
-            (v, v, v)
-        }
-        // 0: Synthwave (magenta #ff2bd6 -> purple #7c4dff -> cyan #00e5ff)
-        _ => {
-            if t < 0.5 {
-                let u = t * 2.0;
-                (
-                    1.00 + (0.49 - 1.00) * u,
-                    0.17 + (0.30 - 0.17) * u,
-                    0.84 + (1.00 - 0.84) * u,
-                )
-            } else {
-                let u = (t - 0.5) * 2.0;
-                (
-                    0.49 + (0.00 - 0.49) * u,
-                    0.30 + (0.90 - 0.30) * u,
-                    1.00,
-                )
-            }
-        }
-    }
-}
+pub const NUM_COLOR_STYLES: i32 = 9;
 
-/// Active accent RGB used to highlight whichever transport button is hovered.
-fn accent_color(style: i32) -> (f64, f64, f64) {
+/// Return the 3 vertical gradient stops `(bottom, middle, top)` for a color style.
+/// Style `8` uses the user-configured `custom` stops.
+pub fn style_stops(style: i32, custom: [(f64, f64, f64); 3]) -> [(f64, f64, f64); 3] {
     match style {
-        // Accent Blue -> bright electric cyan-blue
-        1 => (0.24, 0.82, 1.00),
-        // Monochrome -> pure crisp white
-        2 => (1.00, 1.00, 1.00),
-        // Synthwave -> electric cyan
-        _ => (0.18, 0.90, 1.00),
+        // 1: Accent Blue (#0073d9 -> #26b0ec -> #4de8ff)
+        1 => [(0.00, 0.45, 0.85), (0.15, 0.69, 0.93), (0.30, 0.93, 1.00)],
+        // 2: Monochrome (#c7c7c7 -> #e3e3e3 -> #ffffff)
+        2 => [(0.78, 0.78, 0.78), (0.89, 0.89, 0.89), (1.00, 1.00, 1.00)],
+        // 3: Classic VU (#00e676 -> #ffd600 -> #ff2d55)
+        3 => [(0.00, 0.90, 0.46), (1.00, 0.84, 0.00), (1.00, 0.18, 0.33)],
+        // 4: Sunset Ember (#ff4d00 -> #ffb800 -> #ff6b9d)
+        4 => [(1.00, 0.30, 0.00), (1.00, 0.72, 0.00), (1.00, 0.42, 0.62)],
+        // 5: Aurora Mint (#00a896 -> #1de9b6 -> #a7ffeb)
+        5 => [(0.00, 0.66, 0.59), (0.11, 0.91, 0.71), (0.65, 1.00, 0.92)],
+        // 6: Cyber Violet (#5e35b1 -> #b388ff -> #ff4081)
+        6 => [(0.37, 0.21, 0.69), (0.70, 0.53, 1.00), (1.00, 0.25, 0.51)],
+        // 7: Catppuccin Pastel (#b4befe -> #89dceb -> #f5e0dc)
+        7 => [(0.71, 0.75, 1.00), (0.54, 0.86, 0.92), (0.96, 0.88, 0.86)],
+        // 8: Custom (user-configured 3-stop gradient)
+        8 => custom,
+        // 0: Synthwave (#ff2bd6 -> #7c4dff -> #00e5ff)
+        _ => [(1.00, 0.17, 0.84), (0.49, 0.30, 1.00), (0.00, 0.90, 1.00)],
     }
 }
 
 fn lerp(a: f64, b: f64, t: f64) -> f64 {
     a + (b - a) * t
+}
+
+fn lerp_rgb(a: (f64, f64, f64), b: (f64, f64, f64), t: f64) -> (f64, f64, f64) {
+    (lerp(a.0, b.0, t), lerp(a.1, b.1, t), lerp(a.2, b.2, t))
+}
+
+/// Compute RGB color for a normalized vertical dot position `t` (0.0 = bottom, 1.0 = top).
+pub fn dot_color(stops: [(f64, f64, f64); 3], t: f64) -> (f64, f64, f64) {
+    if t < 0.5 {
+        lerp_rgb(stops[0], stops[1], t * 2.0)
+    } else {
+        lerp_rgb(stops[1], stops[2], (t - 0.5) * 2.0)
+    }
 }
 
 pub const HIT_PREV: i32 = -1;
@@ -284,6 +276,7 @@ pub fn draw_spectrum(
     height: i32,
     bars: &[f32],
     color_style: i32,
+    custom_colors: [(f64, f64, f64); 3],
     show_buttons: bool,
     is_playing: bool,
     hover_alpha: f64,
@@ -294,6 +287,7 @@ pub fn draw_spectrum(
     }
     let w = width as f64;
     let h = height as f64;
+    let stops = style_stops(color_style, custom_colors);
     let overlay_alpha = if show_buttons {
         hover_alpha.clamp(0.0, 1.0)
     } else {
@@ -333,7 +327,7 @@ pub fn draw_spectrum(
                 } else {
                     0.0
                 };
-                let (cr_r, cr_g, cr_b) = dot_color(color_style, t);
+                let (cr_r, cr_g, cr_b) = dot_color(stops, t);
                 let base_alpha = if r == 0 && level < 0.04 { 0.38 } else { 0.96 };
                 let y = bottom_y - r as f64 * row_step;
                 cairo_set_source_rgba(cr, cr_r, cr_g, cr_b, base_alpha * spec_dim);
@@ -346,7 +340,8 @@ pub fn draw_spectrum(
         if overlay_alpha > 0.005 {
             let (cx, spacing, pill_w, btn_pill_w) = button_layout(w, h);
             let cy = h * 0.5;
-            let (acc_r, acc_g, acc_b) = accent_color(color_style);
+            // Use the active palette's top color as the button hover accent.
+            let (acc_r, acc_g, acc_b) = stops[2];
 
             let pill_h = (h * 0.80).clamp(20.0, 34.0);
             let btn_pill_h = (pill_h - 4.0).max(16.0);
