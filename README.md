@@ -28,7 +28,7 @@ A native **Cairo-Dock** real-time dot-matrix audio spectrum visualizer plugin wr
   - **Synthwave** (magenta → purple → cyan gradient)
   - **Accent Blue** (`#0090E1` → cyan)
   - **Monochrome** (white / gray)
-- **Built-in media controls**: Sleek vector Previous (`⏮`) and Next (`⏭`) buttons flanking the visualizer, plus center Play/Pause via `playerctl`.
+- **Hover-only media controls**: Hovering smoothly dims the full-width spectrum and fades in a centered frosted capsule with rounded Previous (`⏮`), Play/Pause (`▶`/`⏸` with live playback state), and Next (`⏭`) buttons accented in the active theme color via `playerctl`.
 - **Live track tooltip**: Hovering over the applet displays the currently playing track (`Artist — Title`, or `⏸ Artist — Title` when paused) via event-driven `playerctl --follow`.
 
 ## Controls
@@ -39,7 +39,7 @@ A native **Cairo-Dock** real-time dot-matrix audio spectrum visualizer plugin wr
 | **Left-click center** | Play / Pause (`playerctl play-pause`) |
 | **Left-click right (`⏭`)** | Next track (`playerctl next`) |
 | **Middle-click** | Cycle color theme (Synthwave → Accent Blue → Monochrome) |
-| **Hover** | Show current track metadata in the dock popup label |
+| **Hover** | Fade in the overlaid media controls and show current track metadata in the dock popup label |
 
 ## Dependencies
 
@@ -71,7 +71,7 @@ Then enable **Spectrum** in Cairo-Dock (**Right-click dock → Cairo-Dock → Co
 Right-click the applet → **Spectrum → Configure**:
 
 - **Color style**: Synthwave / Accent Blue / Monochrome
-- **Show skip buttons**: Toggle the left/right `⏮` / `⏭` buttons
+- **Show media controls on hover**: Toggle the hover transport overlay (`⏮` / `▶`/`⏸` / `⏭`)
 - **Number of bars**: Number of LED frequency columns (default `28`)
 - **Sensitivity**: Gain multiplier for bar height (default `1.0`)
 

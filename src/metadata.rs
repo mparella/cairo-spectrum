@@ -15,6 +15,7 @@ unsafe extern "C" {
 
 pub struct SharedMetadata {
     pub running: AtomicBool,
+    pub is_playing: AtomicBool,
     pub text: Mutex<String>,
     pub version: AtomicU64,
     pub child_pid: AtomicU32,
@@ -24,6 +25,7 @@ impl SharedMetadata {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             running: AtomicBool::new(true),
+            is_playing: AtomicBool::new(false),
             text: Mutex::new(DEFAULT_TITLE.to_string()),
             version: AtomicU64::new(1),
             child_pid: AtomicU32::new(0),
@@ -111,7 +113,12 @@ pub fn spawn_metadata_thread(meta: Arc<SharedMetadata>) -> JoinHandle<()> {
                             break;
                         }
                         match line {
-                            Ok(l) => meta.set_text(format_metadata_line(&l)),
+                            Ok(l) => {
+                                let status = l.split("|||").next().unwrap_or("").trim();
+                                meta.is_playing
+                                    .store(status.eq_ignore_ascii_case("Playing"), Ordering::Release);
+                                meta.set_text(format_metadata_line(&l));
+                            }
                             Err(_) => break,
                         }
                     }
@@ -124,6 +131,7 @@ pub fn spawn_metadata_thread(meta: Arc<SharedMetadata>) -> JoinHandle<()> {
             if !meta.running.load(Ordering::Acquire) {
                 break;
             }
+            meta.is_playing.store(false, Ordering::Release);
             meta.set_text(DEFAULT_TITLE.to_string());
             for _ in 0..15 {
                 if !meta.running.load(Ordering::Acquire) {

@@ -5,7 +5,9 @@
 typedef struct SpectrumEngine SpectrumEngine;
 extern SpectrumEngine *spectrum_engine_new(int num_bars, double sensitivity);
 extern void spectrum_engine_update_config(SpectrumEngine *eng, int num_bars, double sensitivity);
-extern void spectrum_engine_draw(SpectrumEngine *eng, cairo_t *cr, int width, int height, int color_style, int show_buttons);
+extern int spectrum_engine_hit_test(int width, int height, double norm_x);
+extern void spectrum_engine_draw(SpectrumEngine *eng, cairo_t *cr, int width, int height,
+                                 int color_style, int show_buttons, double hover_norm_x);
 extern int spectrum_engine_poll_title(SpectrumEngine *eng, uint64_t *last_version, char *buf, size_t buf_len);
 extern void spectrum_engine_free(SpectrumEngine *eng);
 
@@ -23,6 +25,39 @@ typedef struct _AppletData {
 } AppletData;
 
 CD_APPLET_H
+
+static double _get_pointer_norm_x(gboolean bRequireInside) {
+    if (!myIcon || !myContainer) return -1.0;
+
+    if (myDock) {
+        if (bRequireInside && !myDock->container.bInside) return -1.0;
+        double icon_w = myIcon->fWidth * myIcon->fScale;
+        if (icon_w <= 1.0) return -1.0;
+        double rel_x = (double)myDock->container.iMouseX - myIcon->fDrawX;
+        if (bRequireInside) {
+            if (myDock->container.bIsHorizontal) {
+                if (!myIcon->bPointed && (rel_x < 0.0 || rel_x > icon_w)) return -1.0;
+            } else {
+                if (!myIcon->bPointed) return -1.0;
+            }
+        }
+        if (rel_x < 0.0) rel_x = 0.0;
+        if (rel_x > icon_w) rel_x = icon_w;
+        return rel_x / icon_w;
+    }
+
+    if (myDesklet) {
+        if (bRequireInside && !myDesklet->container.bInside) return -1.0;
+        double w = (double)myDesklet->container.iWidth;
+        if (w <= 1.0) return -1.0;
+        double rel_x = (double)myDesklet->container.iMouseX;
+        if (rel_x < 0.0) rel_x = 0.0;
+        if (rel_x > w) rel_x = w;
+        return rel_x / w;
+    }
+
+    return -1.0;
+}
 
 CD_APPLET_GET_CONFIG_BEGIN
     myConfig.iColorStyle  = CD_CONFIG_GET_INTEGER_WITH_DEFAULT("Configuration", "color style", 0);
@@ -57,26 +92,29 @@ static gboolean _on_tick(GldiModuleInstance *myApplet) {
     CD_APPLET_GET_MY_ICON_EXTENT(&iWidth, &iHeight);
     if (iWidth <= 0 || iHeight <= 0) return TRUE;
 
+    double hover_norm_x = myConfig.bShowButtons ? _get_pointer_norm_x(TRUE) : -1.0;
+
     CD_APPLET_START_DRAWING_MY_ICON_OR_RETURN_CAIRO(TRUE);
     spectrum_engine_draw(myData.pEngine, myDrawContext, iWidth, iHeight,
-                         myConfig.iColorStyle, myConfig.bShowButtons ? 1 : 0);
+                         myConfig.iColorStyle, myConfig.bShowButtons ? 1 : 0, hover_norm_x);
     CD_APPLET_FINISH_DRAWING_MY_ICON_CAIRO;
     return TRUE;
 }
 
 CD_APPLET_ON_CLICK_BEGIN
-    if (myConfig.bShowButtons && myDock && myIcon) {
-        double icon_w = myIcon->fWidth * myIcon->fScale;
-        double icon_h = myIcon->fHeight * myIcon->fScale;
-        double rel_x = (double)myDock->container.iMouseX - myIcon->fDrawX;
-        double btn_zone = icon_h * 0.85;
-        if (btn_zone < 16.0) btn_zone = 16.0;
-        if (btn_zone > 26.0) btn_zone = 26.0;
-
-        if (rel_x >= 0.0 && rel_x <= btn_zone) {
-            cairo_dock_launch_command("playerctl previous");
-        } else if (rel_x >= icon_w - btn_zone && rel_x <= icon_w) {
-            cairo_dock_launch_command("playerctl next");
+    if (myConfig.bShowButtons) {
+        double norm_x = _get_pointer_norm_x(FALSE);
+        int iWidth = 0, iHeight = 0;
+        CD_APPLET_GET_MY_ICON_EXTENT(&iWidth, &iHeight);
+        if (norm_x >= 0.0 && iWidth > 0 && iHeight > 0) {
+            int btn = spectrum_engine_hit_test(iWidth, iHeight, norm_x);
+            if (btn < 0) {
+                cairo_dock_launch_command("playerctl previous");
+            } else if (btn > 0) {
+                cairo_dock_launch_command("playerctl next");
+            } else {
+                cairo_dock_launch_command("playerctl play-pause");
+            }
         } else {
             cairo_dock_launch_command("playerctl play-pause");
         }
@@ -120,5 +158,5 @@ CD_APPLET_DEFINITION2("Spectrum",
     CAIRO_DOCK_MODULE_DEFAULT_FLAGS,
     CAIRO_DOCK_CATEGORY_APPLET_ACCESSORY,
     "Real-time dot-matrix audio spectrum visualizer with PipeWire/PulseAudio capture and AVX2 DSP.\n"
-    "Left-click center: Play/Pause | Left/Right skip buttons: Previous/Next | Middle-click: Cycle color style.",
+    "Hover to show media controls (Previous / Play-Pause / Next) | Middle-click: Cycle color style.",
     "Mike Parella")

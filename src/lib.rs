@@ -6,16 +6,22 @@ mod render;
 use std::ffi::{c_char, c_void};
 use std::ptr;
 use std::sync::atomic::Ordering;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use audio::{spawn_capture_thread, SharedAudio};
 use dsp::MAX_BARS;
 use metadata::{spawn_metadata_thread, SharedMetadata};
 
+struct UiAnimState {
+    hover_alpha: f64,
+    btn_hover: [f64; 3],
+}
+
 pub struct SpectrumEngine {
     shared: Arc<SharedAudio>,
     meta: Arc<SharedMetadata>,
+    ui: Mutex<UiAnimState>,
     _audio_thread: JoinHandle<()>,
     _meta_thread: JoinHandle<()>,
 }
@@ -29,6 +35,10 @@ pub extern "C" fn spectrum_engine_new(num_bars: i32, sensitivity: f64) -> *mut S
     Box::into_raw(Box::new(SpectrumEngine {
         shared,
         meta,
+        ui: Mutex::new(UiAnimState {
+            hover_alpha: 0.0,
+            btn_hover: [0.0; 3],
+        }),
         _audio_thread: audio_thread,
         _meta_thread: meta_thread,
     }))
@@ -44,7 +54,16 @@ pub extern "C" fn spectrum_engine_update_config(
         return;
     }
     let eng = unsafe { &*engine };
-    eng.shared.set_params(num_bars.max(8) as usize, sensitivity as f32);
+    eng.shared
+        .set_params(num_bars.max(8) as usize, sensitivity as f32);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn spectrum_engine_hit_test(width: i32, height: i32, norm_x: f64) -> i32 {
+    if width <= 0 || height <= 0 || !norm_x.is_finite() {
+        return 0;
+    }
+    render::hit_test_button(width as f64, height as f64, norm_x)
 }
 
 #[unsafe(no_mangle)]
@@ -55,6 +74,7 @@ pub extern "C" fn spectrum_engine_draw(
     height: i32,
     color_style: i32,
     show_buttons: i32,
+    hover_norm_x: f64,
 ) {
     if engine.is_null() {
         return;
@@ -65,7 +85,52 @@ pub extern "C" fn spectrum_engine_draw(
     if let Ok(guard) = eng.shared.bars.lock() {
         snapshot[..n].copy_from_slice(&guard[..n]);
     }
-    render::draw_spectrum(cr, width, height, &snapshot[..n], color_style, show_buttons != 0);
+
+    let is_playing = eng.meta.is_playing.load(Ordering::Acquire);
+    let hovered = show_buttons != 0 && hover_norm_x.is_finite() && hover_norm_x >= 0.0;
+
+    let (hover_alpha, btn_hover) = if let Ok(mut ui) = eng.ui.lock() {
+        if hovered {
+            ui.hover_alpha += (1.0 - ui.hover_alpha) * 0.38;
+            if ui.hover_alpha > 0.995 {
+                ui.hover_alpha = 1.0;
+            }
+            let active_idx = match render::hit_test_button(width as f64, height as f64, hover_norm_x)
+            {
+                -1 => 0usize,
+                1 => 2usize,
+                _ => 1usize,
+            };
+            for (i, val) in ui.btn_hover.iter_mut().enumerate() {
+                let target = if i == active_idx { 1.0 } else { 0.0 };
+                *val += (target - *val) * 0.38;
+                if (*val - target).abs() < 0.005 {
+                    *val = target;
+                }
+            }
+        } else {
+            ui.hover_alpha *= 1.0 - 0.26;
+            if ui.hover_alpha < 0.005 {
+                ui.hover_alpha = 0.0;
+                ui.btn_hover = [0.0; 3];
+            }
+        }
+        (ui.hover_alpha, ui.btn_hover)
+    } else {
+        (0.0, [0.0; 3])
+    };
+
+    render::draw_spectrum(
+        cr,
+        width,
+        height,
+        &snapshot[..n],
+        color_style,
+        show_buttons != 0,
+        is_playing,
+        hover_alpha,
+        btn_hover,
+    );
 }
 
 #[unsafe(no_mangle)]
