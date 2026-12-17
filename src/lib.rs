@@ -61,7 +61,7 @@ pub extern "C" fn spectrum_engine_update_config(
 #[unsafe(no_mangle)]
 pub extern "C" fn spectrum_engine_hit_test(width: i32, height: i32, norm_x: f64) -> i32 {
     if width <= 0 || height <= 0 || !norm_x.is_finite() {
-        return 0;
+        return render::HIT_NONE;
     }
     render::hit_test_button(width as f64, height as f64, norm_x)
 }
@@ -97,12 +97,13 @@ pub extern "C" fn spectrum_engine_draw(
             }
             let active_idx = match render::hit_test_button(width as f64, height as f64, hover_norm_x)
             {
-                -1 => 0usize,
-                1 => 2usize,
-                _ => 1usize,
+                render::HIT_PREV => Some(0usize),
+                render::HIT_PLAY_PAUSE => Some(1usize),
+                render::HIT_NEXT => Some(2usize),
+                _ => None,
             };
             for (i, val) in ui.btn_hover.iter_mut().enumerate() {
-                let target = if i == active_idx { 1.0 } else { 0.0 };
+                let target = if active_idx == Some(i) { 1.0 } else { 0.0 };
                 *val += (target - *val) * 0.38;
                 if (*val - target).abs() < 0.005 {
                     *val = target;

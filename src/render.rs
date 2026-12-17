@@ -83,25 +83,39 @@ fn lerp(a: f64, b: f64, t: f64) -> f64 {
     a + (b - a) * t
 }
 
-/// Shared horizontal transport cluster layout: returns `(center_x, button_spacing)`.
-pub fn button_layout(w: f64, h: f64) -> (f64, f64) {
+pub const HIT_PREV: i32 = -1;
+pub const HIT_PLAY_PAUSE: i32 = 0;
+pub const HIT_NEXT: i32 = 1;
+pub const HIT_NONE: i32 = 2;
+
+/// Shared horizontal transport cluster layout: returns `(center_x, button_spacing, pill_w, btn_pill_w)`.
+pub fn button_layout(w: f64, h: f64) -> (f64, f64, f64, f64) {
     let cx = w * 0.5;
     let spacing = (h * 0.95).clamp(24.0, 44.0).min(w * 0.28);
-    (cx, spacing)
+    let btn_pill_w = (spacing * 0.84).clamp(20.0, 34.0);
+    let pill_w = (spacing * 2.0 + btn_pill_w + 8.0).min((w - 4.0).max(24.0));
+    (cx, spacing, pill_w, btn_pill_w)
 }
 
 /// Map a normalized horizontal cursor coordinate `norm_x` in `[0.0, 1.0]` to:
-/// `-1` = Previous, `0` = Play/Pause, `1` = Next.
+/// `-1` = Previous, `0` = Play/Pause, `1` = Next, `2` = Outside button capsule.
 pub fn hit_test_button(w: f64, h: f64, norm_x: f64) -> i32 {
-    let x = norm_x.clamp(0.0, 1.0) * w;
-    let (cx, spacing) = button_layout(w, h);
+    if !(0.0..=1.0).contains(&norm_x) {
+        return HIT_NONE;
+    }
+    let x = norm_x * w;
+    let (cx, spacing, pill_w, _) = button_layout(w, h);
+    let pill_half = pill_w * 0.5;
+    if x < cx - pill_half || x > cx + pill_half {
+        return HIT_NONE;
+    }
     let mid_half = spacing * 0.5;
     if x < cx - mid_half {
-        -1
+        HIT_PREV
     } else if x > cx + mid_half {
-        1
+        HIT_NEXT
     } else {
-        0
+        HIT_PLAY_PAUSE
     }
 }
 
@@ -330,14 +344,12 @@ pub fn draw_spectrum(
 
         // Hover-only centered transport overlay: |<  Play/Pause  >|
         if overlay_alpha > 0.005 {
-            let (cx, spacing) = button_layout(w, h);
+            let (cx, spacing, pill_w, btn_pill_w) = button_layout(w, h);
             let cy = h * 0.5;
             let (acc_r, acc_g, acc_b) = accent_color(color_style);
 
             let pill_h = (h * 0.80).clamp(20.0, 34.0);
-            let btn_pill_w = (spacing * 0.84).clamp(20.0, 34.0);
             let btn_pill_h = (pill_h - 4.0).max(16.0);
-            let pill_w = (spacing * 2.0 + btn_pill_w + 8.0).min((w - 4.0).max(24.0));
 
             // Subtle dark frosted capsule behind the controls for crisp contrast.
             path_rounded_rect(

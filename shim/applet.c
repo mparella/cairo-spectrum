@@ -41,8 +41,10 @@ static double _get_pointer_norm_x(gboolean bRequireInside) {
                 if (!myIcon->bPointed) return -1.0;
             }
         }
-        if (rel_x < 0.0) rel_x = 0.0;
-        if (rel_x > icon_w) rel_x = icon_w;
+        if (rel_x < 0.0 || rel_x > icon_w) {
+            if (!bRequireInside || !myIcon->bPointed) return -1.0;
+            rel_x = rel_x < 0.0 ? 0.0 : icon_w;
+        }
         return rel_x / icon_w;
     }
 
@@ -51,8 +53,7 @@ static double _get_pointer_norm_x(gboolean bRequireInside) {
         double w = (double)myDesklet->container.iWidth;
         if (w <= 1.0) return -1.0;
         double rel_x = (double)myDesklet->container.iMouseX;
-        if (rel_x < 0.0) rel_x = 0.0;
-        if (rel_x > w) rel_x = w;
+        if (rel_x < 0.0 || rel_x > w) return -1.0;
         return rel_x / w;
     }
 
@@ -108,15 +109,13 @@ CD_APPLET_ON_CLICK_BEGIN
         CD_APPLET_GET_MY_ICON_EXTENT(&iWidth, &iHeight);
         if (norm_x >= 0.0 && iWidth > 0 && iHeight > 0) {
             int btn = spectrum_engine_hit_test(iWidth, iHeight, norm_x);
-            if (btn < 0) {
+            if (btn == -1) {
                 cairo_dock_launch_command("playerctl previous");
-            } else if (btn > 0) {
-                cairo_dock_launch_command("playerctl next");
-            } else {
+            } else if (btn == 0) {
                 cairo_dock_launch_command("playerctl play-pause");
+            } else if (btn == 1) {
+                cairo_dock_launch_command("playerctl next");
             }
-        } else {
-            cairo_dock_launch_command("playerctl play-pause");
         }
     } else {
         cairo_dock_launch_command("playerctl play-pause");
